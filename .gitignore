@@ -1,0 +1,26 @@
+# Build outputs and release packaging
+build/
+out/
+target/
+release-artifacts/
+*.class
+*.jar
+*.war
+*.ear
+
+# Local environment secrets
+.env
+.env.local
+.env.*.local
+*.env.vault
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+*.log
+hs_err_pid*
