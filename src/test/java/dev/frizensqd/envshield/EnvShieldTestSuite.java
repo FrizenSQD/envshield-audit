@@ -62,6 +62,7 @@ public final class EnvShieldTestSuite {
                 new NamedTest("testRepoScannerSkipsExcludedDirsAndBinaries", EnvShieldTestSuite::testRepoScannerSkipsExcludedDirsAndBinaries),
                 new NamedTest("testRepoScannerHonorsEnvShieldIgnore", EnvShieldTestSuite::testRepoScannerHonorsEnvShieldIgnore),
                 new NamedTest("testRepoScannerMinSeverityFiltering", EnvShieldTestSuite::testRepoScannerMinSeverityFiltering),
+                new NamedTest("testZeroScannedFilesReportsNoFilesScanned", EnvShieldTestSuite::testZeroScannedFilesReportsNoFilesScanned),
                 new NamedTest("testEnvParserQuotesCommentsExportsAndEscapes", EnvShieldTestSuite::testEnvParserQuotesCommentsExportsAndEscapes),
                 new NamedTest("testEnvParserDuplicateAndMalformedDetection", EnvShieldTestSuite::testEnvParserDuplicateAndMalformedDetection),
                 new NamedTest("testEnvParserSchemaAnnotations", EnvShieldTestSuite::testEnvParserSchemaAnnotations),
@@ -393,6 +394,32 @@ public final class EnvShieldTestSuite {
             assertEquals(3, scanner.scan(tmp, Severity.MEDIUM).findings().size(), "MEDIUM+ should return 3");
             assertEquals(2, scanner.scan(tmp, Severity.HIGH).findings().size(), "HIGH+ should return 2");
             assertEquals(1, scanner.scan(tmp, Severity.CRITICAL).findings().size(), "CRITICAL should return 1");
+        } finally {
+            deleteRecursively(tmp);
+        }
+    }
+
+    private static void testZeroScannedFilesReportsNoFilesScanned() throws IOException {
+        Path tmp = Files.createTempDirectory("envshield-oversize-test-");
+        try {
+            byte[] big = new byte[5 * 1024 * 1024 + 64];
+            java.util.Arrays.fill(big, (byte) 'a');
+            Files.write(tmp.resolve("huge.txt"), big);
+
+            RepoScanner scanner = new RepoScanner();
+            ScanResult result = scanner.scan(tmp, Severity.LOW);
+            assertEquals(0, result.filesScanned(), "Oversize file (>5 MiB) must not be counted as scanned");
+            assertTrue(result.filesSkipped() >= 1, "Oversize file must be counted as skipped");
+
+            String table = ReportFormatter.formatScanTable(result, false);
+            assertTrue(table.contains("NO FILES SCANNED"), "Table must report NO FILES SCANNED");
+            assertFalse(table.contains("PASS No secrets detected"), "Table must NOT report PASS when 0 files scanned");
+
+            String json = ReportFormatter.formatScanJson(result);
+            assertTrue(json.contains("\"NO_FILES_SCANNED\""), "JSON must include NO_FILES_SCANNED status");
+
+            String sarif = ReportFormatter.formatScanSarif(result);
+            assertTrue(sarif.contains("\"NO_FILES_SCANNED\""), "SARIF must include NO_FILES_SCANNED status");
         } finally {
             deleteRecursively(tmp);
         }

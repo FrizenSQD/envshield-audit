@@ -37,8 +37,16 @@ public final class ReportFormatter {
 
         List<Finding> findings = result.findings();
         if (findings.isEmpty()) {
-            sb.append(Ansi.style("PASS", useColor, Ansi.BOLD, Ansi.GREEN))
-                    .append(" No secrets detected.\n");
+            if (result.filesScanned() == 0) {
+                String reason = result.filesSkipped() > 0
+                        ? String.format(Locale.ROOT, "All %d file(s) were skipped (size limit > 5 MiB, binary content, or ignore rules).", result.filesSkipped())
+                        : "Target contains no scannable files.";
+                sb.append(Ansi.style("NO FILES SCANNED", useColor, Ansi.BOLD, Ansi.YELLOW))
+                        .append(' ').append(reason).append('\n');
+            } else {
+                sb.append(Ansi.style("PASS", useColor, Ansi.BOLD, Ansi.GREEN))
+                        .append(" No secrets detected.\n");
+            }
             sb.append(Ansi.style(
                     String.format(Locale.ROOT, "Scanned %d file(s), skipped %d file(s) in %d ms.",
                             result.filesScanned(), result.filesSkipped(), result.durationMs()),
@@ -117,7 +125,17 @@ public final class ReportFormatter {
         sb.append("    \"version\": ").append(JsonWriter.quote(Version.VERSION)).append('\n');
         sb.append("  },\n");
         sb.append("  \"rootPath\": ").append(JsonWriter.quote(result.rootPath())).append(",\n");
+        String scanStatus = result.filesScanned() == 0
+                ? "NO_FILES_SCANNED"
+                : (result.findings().isEmpty() ? "PASS" : "FAIL");
         sb.append("  \"summary\": {\n");
+        sb.append("    \"status\": ").append(JsonWriter.quote(scanStatus)).append(",\n");
+        if (result.filesScanned() == 0) {
+            String reason = result.filesSkipped() > 0
+                    ? "All files skipped by size limit (> 5 MiB), binary check, or ignore filter"
+                    : "No scannable files found";
+            sb.append("    \"statusReason\": ").append(JsonWriter.quote(reason)).append(",\n");
+        }
         sb.append("    \"filesScanned\": ").append(result.filesScanned()).append(",\n");
         sb.append("    \"filesSkipped\": ").append(result.filesSkipped()).append(",\n");
         sb.append("    \"durationMs\": ").append(result.durationMs()).append(",\n");
@@ -250,7 +268,21 @@ public final class ReportFormatter {
             }
             sb.append("      ");
         }
-        sb.append("]\n");
+        sb.append("],\n");
+        String sarifStatus = result.filesScanned() == 0
+                ? "NO_FILES_SCANNED"
+                : (result.findings().isEmpty() ? "PASS" : "FAIL");
+        sb.append("      \"properties\": {\n");
+        sb.append("        \"status\": ").append(JsonWriter.quote(sarifStatus)).append(",\n");
+        sb.append("        \"filesScanned\": ").append(result.filesScanned()).append(",\n");
+        sb.append("        \"filesSkipped\": ").append(result.filesSkipped());
+        if (result.filesScanned() == 0) {
+            String reason = result.filesSkipped() > 0
+                    ? "All files skipped by size limit (> 5 MiB), binary check, or ignore filter"
+                    : "No scannable files found";
+            sb.append(",\n        \"statusReason\": ").append(JsonWriter.quote(reason));
+        }
+        sb.append("\n      }\n");
         sb.append("    }\n");
         sb.append("  ]\n");
         sb.append("}\n");
